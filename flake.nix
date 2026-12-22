@@ -25,6 +25,10 @@
       tcc = pkgs.lib.optional (pkgs.lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.tinycc) pkgs.tinycc;
     in {
       default = (pkgs.mkShell.override {stdenv = llvm.stdenv;}) {
+        # The cc-wrapper's fortify hardening adds -D_FORTIFY_SOURCE, which
+        # glibc turns into a #warning at -O0; with -Werror that breaks every
+        # Debug build on Linux. Sanitizers cover what fortify would catch.
+        hardeningDisable = ["fortify" "fortify3"];
         nativeBuildInputs =
           [
             pkgs.cmake
