@@ -1,0 +1,39 @@
+name: CI
+
+# Same commands as locally: everything runs inside the flake's dev shell, so
+# CI uses exactly the toolchain `direnv allow` gives you (clang 22, cmake,
+# ninja, python, tcc where available).
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the old one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS is where development happens; Linux catches anything that only
+        # works by accident on Darwin (and is the platform with tcc).
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+
+      # Separate step so the log shows toolchain download time apart from tests.
+      - name: Fetch the dev shell
+        run: nix develop --command true
+
+      - name: Build and test (debug)
+        run: nix develop --command make test
+
+      - name: Build and test (ASan + UBSan)
+        run: nix develop --command make test-asan
