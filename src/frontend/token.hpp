@@ -35,25 +35,25 @@ struct Token {
 inline std::string_view token_kind_to_string(TokenKind kind) {
   switch (kind) {
   case TokenKind::Fn:
-    return "fn";
+    return "'fn'";
   case TokenKind::Identifier:
     return "identifier";
   case TokenKind::IntLiteral:
     return "integer literal";
   case TokenKind::LParen:
-    return "(";
+    return "'('";
   case TokenKind::RParen:
-    return ")";
+    return "')'";
   case TokenKind::LBrace:
-    return "{";
+    return "'{'";
   case TokenKind::RBrace:
-    return "}";
+    return "'}'";
   case TokenKind::Semicolon:
-    return ";";
+    return "';'";
   case TokenKind::Comma:
-    return ",";
+    return "','";
   case TokenKind::Colon:
-    return ":";
+    return "':'";
   case TokenKind::Eof:
     return "end of file";
   }

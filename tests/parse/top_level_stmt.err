@@ -1,1 +1,1 @@
-top_level_stmt.nx:1:1: error: expected
+top_level_stmt.nx:1:1: error: expected 'fn', but got identifier

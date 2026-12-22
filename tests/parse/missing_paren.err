@@ -1,1 +1,1 @@
-missing_paren.nx:1:10: error: expected
+missing_paren.nx:1:10: error: expected ')', but got '{'

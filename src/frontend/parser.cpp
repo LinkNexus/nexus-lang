@@ -42,9 +42,7 @@ const Token &Parser::expect(TokenKind kind) {
         .level = DiagnosticLevel::Error,
         .location = peek().location,
         .message = std::format(
-            "expected '{}', but got '{}'",
-            token_kind_to_string(kind),
-            token_kind_to_string(peek().kind)
+            "expected {}, but got {}", token_kind_to_string(kind), token_kind_to_string(peek().kind)
         ),
     });
   }
@@ -92,13 +90,7 @@ Expr Parser::parse_primary_expr() {
   throw ParseError({
       .level = DiagnosticLevel::Error,
       .location = peek().location,
-      .message = std::format(
-          "expected '{}', '{}', or '{}', but got '{}'",
-          token_kind_to_string(TokenKind::IntLiteral),
-          token_kind_to_string(TokenKind::Identifier),
-          token_kind_to_string(TokenKind::LParen),
-          token_kind_to_string(peek().kind)
-      ),
+      .message = std::format("expected expression, but got {}", token_kind_to_string(peek().kind)),
   });
 }
 
@@ -174,7 +166,7 @@ std::vector<Stmt> Parser::parse_block() {
           .level = DiagnosticLevel::Error,
           .location = peek().location,
           .message = std::format(
-              "expected '{}' but got '{}'",
+              "expected {}, but got {}",
               token_kind_to_string(TokenKind::RBrace),
               token_kind_to_string(peek().kind)
           ),

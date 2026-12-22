@@ -66,12 +66,12 @@ def main() -> int:
     build = subprocess.run(build_cmd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
 
     if err_file.exists():
+        expected_lines = [line.strip() for line in err_file.read_text().splitlines() if line.strip()]
+        if not expected_lines:
+            return fail(f"{err_file.name} is empty: it must list at least one expected line")
         if build.returncode == 0:
             return fail("expected the build to fail, but it succeeded")
-        missing = [
-            line for line in err_file.read_text().splitlines()
-            if line.strip() and line.strip() not in build.stderr
-        ]
+        missing = [line for line in expected_lines if line not in build.stderr]
         if missing:
             print("compiler stderr:\n" + build.stderr, file=sys.stderr)
             return fail("missing from stderr: " + "; ".join(missing))
