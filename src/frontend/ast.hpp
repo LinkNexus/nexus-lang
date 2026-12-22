@@ -23,8 +23,8 @@ struct IntExpr {
 };
 
 struct CallExpr {
-  std::unique_ptr<Expr> callee{};
-  std::vector<Expr> args{};
+  std::unique_ptr<Expr> callee;
+  std::vector<Expr> args;
 };
 
 struct TypeExpr {
