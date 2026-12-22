@@ -1,0 +1,7 @@
+build/
+compile_commands.json
+.DS_Store
+.cache/
+
+# nix-direnv evaluation cache
+.direnv/

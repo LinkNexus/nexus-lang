@@ -1,0 +1,2 @@
+bad_chars.nx:1:4: error: unexpected character '@'
+bad_chars.nx:1:11: error: unexpected character '.'

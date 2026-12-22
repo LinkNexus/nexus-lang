@@ -1,0 +1,13 @@
+Module
+  FnDecl 'main' 1:1
+    ExprStmt 2:5
+      CallExpr 2:5
+        callee: CallExpr 2:5
+          callee: IdentExpr 'f' 2:5
+          arg: IntExpr '1' 2:7
+          arg: IntExpr '2' 2:11
+        arg: IntExpr '3' 2:15
+    ExprStmt 3:5
+      CallExpr 3:5
+        callee: IdentExpr 'g' 3:5
+  FnDecl 'other' 6:1

@@ -1,0 +1,6 @@
+1:1     Identifier 'fnm'
+1:5     Identifier 'fn1'
+1:9     Identifier '_x'
+1:12    Identifier 'my_var2'
+1:20    Fn         'fn'
+2:1     Eof        ''

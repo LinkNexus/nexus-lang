@@ -1,0 +1,5 @@
+1:1     Fn         'fn'
+2:2     Identifier 'main'
+3:3     LParen     '('
+3:6     RParen     ')'
+4:1     Eof        ''

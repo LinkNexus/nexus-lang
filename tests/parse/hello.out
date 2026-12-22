@@ -1,0 +1,6 @@
+Module
+  FnDecl 'main' 1:1
+    ExprStmt 1:13
+      CallExpr 1:13
+        callee: IdentExpr 'print' 1:13
+        arg: IntExpr '42' 1:19
