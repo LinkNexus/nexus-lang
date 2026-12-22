@@ -44,6 +44,9 @@ Levy wants to understand compilers by writing the meaningful code himself. Your 
 
 - **Core syntax (v1):** `fn name(a: T): R { ... }`, semicolons required, `fn main()` entry point, built-in `print`. `if` is a statement only for now.
 - **Integers:** default literal type `i32`; overflow wraps (`-fwrapv`).
+- **`print`:** built-in, writes its argument followed by a newline. Emitted as a call to a small C runtime function in the generated file's prelude (one per argument type), not as an inline `printf`.
+- **Declaration order:** a function may call functions defined later in the file. The emitter writes C prototypes for every function before any body.
+- **Generated C names:** every user-defined name gets the `nx_` prefix, so Nexus names never collide with C keywords or libc. Runtime (prelude) functions use `nxrt_`; neither prefix is a prefix of the other, so no user name can produce a runtime name. Never start generated names with `__` or `_` + capital (reserved in C). The C `main` is a generated entry point that calls `nx_main`.
 - **Bindings:** `let` = mutable binding. `const` = binding cannot be reassigned, members stay mutable. `constobj` = object fully locked (deep immutability). `constobj` is reserved; its exact rules (including behavior through `Ref<T>`) are decided in Phase 4 when structs arrive.
 
 ## Provisional (confirm before relying on)
