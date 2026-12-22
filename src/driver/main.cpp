@@ -4,12 +4,15 @@
 //   nexus cc    <file.c>  [-o <out>] [--tcc] [-O]   compile C with the backend's flags
 //   nexus lex   <file.nx>                           print the token stream
 //   nexus parse <file.nx>                           print the syntax tree
+//   nexus emit  <file.nx>                           print the generated C
 //   nexus --version
 //
 // `cc` exists so the backend invocation can be tested before the frontend
-// exists, and later for poking at hand-edited generated C. `lex` and `parse`
-// show what one frontend stage produced; tests/lex/ and tests/parse/ use them.
+// exists, and later for poking at hand-edited generated C. `lex`, `parse` and
+// `emit` show what one stage produced; tests/lex/, tests/parse/ and
+// tests/emit/ use them.
 
+#include "backend/c_emitter.hpp"
 #include "driver/c_compiler.hpp"
 #include "driver/dump.hpp"
 #include "frontend/diagnostics.hpp"
@@ -39,6 +42,7 @@ constexpr std::string_view usage = R"(usage:
   nexus cc    <file.c>  [-o <out>] [--tcc] [-O]
   nexus lex   <file.nx>
   nexus parse <file.nx>
+  nexus emit  <file.nx>
   nexus --version
 )";
 
@@ -158,45 +162,92 @@ int run_lex(const Args &args) {
     return report_all(args.input, lexed.diagnostics) ? 1 : 0;
 }
 
-// Lexes and parses, then prints the syntax tree. Stops after lexing if the
-// lexer reported errors, so the parser only ever sees valid tokens.
-int run_parse(const Args &args) {
-    // `source` must outlive `lexed`: token text is a string_view into it.
-    std::optional<std::string> source = read_file(args.input);
+// Reads, lexes and parses one file, reporting any errors. Stops after lexing
+// if the lexer reported errors, so the parser only ever sees valid tokens.
+// The Module owns its strings, so it stays valid after the source and the
+// tokens are gone.
+std::optional<nexus::Module> load_module(const fs::path &path) {
+    std::optional<std::string> source = read_file(path);
     if (!source) {
-        std::println(stderr, "error: cannot read '{}'", args.input.string());
-        return 1;
+        std::println(stderr, "error: cannot read '{}'", path.string());
+        return std::nullopt;
     }
 
+    // `source` must outlive `lexed`: token text is a string_view into it.
     nexus::Lexer lexer(*source);
     nexus::Lexer::Result lexed = lexer.lex();
-    if (report_all(args.input, lexed.diagnostics)) {
-        return 1;
+    if (report_all(path, lexed.diagnostics)) {
+        return std::nullopt;
     }
 
     nexus::Parser parser(lexed.tokens);
     std::expected<nexus::Module, nexus::Diagnostic> module = parser.parse();
     if (!module) {
-        report(args.input, module.error());
+        report(path, module.error());
+        return std::nullopt;
+    }
+    return std::move(*module);
+}
+
+// Runs the whole compiler up to generated C text, reporting any errors.
+std::optional<std::string> compile_to_c(const fs::path &path) {
+    std::optional<nexus::Module> module = load_module(path);
+    if (!module) {
+        return std::nullopt;
+    }
+    nexus::CEmitter emitter(*module);
+    std::expected<std::string, std::vector<nexus::Diagnostic>> c_code = emitter.emit();
+    if (!c_code) {
+        report_all(path, c_code.error());
+        return std::nullopt;
+    }
+    return std::move(*c_code);
+}
+
+int run_parse(const Args &args) {
+    std::optional<nexus::Module> module = load_module(args.input);
+    if (!module) {
         return 1;
     }
     dump_module(stdout, *module);
     return 0;
 }
 
+int run_emit(const Args &args) {
+    std::optional<std::string> c_code = compile_to_c(args.input);
+    if (!c_code) {
+        return 1;
+    }
+    std::print("{}", *c_code);
+    return 0;
+}
+
+// Writes the generated C next to the executable (<out>.c) and keeps it, so
+// it can be read or debugged after a build.
 int run_build(const Args &args) {
-    std::optional<std::string> source = read_file(args.input);
-    if (!source) {
-        std::println(stderr, "error: cannot read '{}'", args.input.string());
+    std::optional<std::string> c_code = compile_to_c(args.input);
+    if (!c_code) {
         return 1;
     }
 
-    // The pipeline goes here, one stage per roadmap phase:
-    //   lex -> parse -> resolve names -> type check -> emit C
-    // then write the C next to the output (e.g. <out>.c) and call
-    //   compile_c(c_path, output_path(args), args.cc)
-    std::println(stderr, "error: the compiler pipeline is not written yet (Phase 1)");
-    return 1;
+    fs::path output = output_path(args);
+    fs::path c_path = output;
+    c_path += ".c";
+    {
+        std::ofstream out(c_path, std::ios::binary);
+        out << *c_code;
+        if (!out) {
+            std::println(stderr, "error: cannot write '{}'", c_path.string());
+            return 1;
+        }
+    }
+
+    auto result = compile_c(c_path, output, args.cc);
+    if (!result) {
+        std::println(stderr, "error: {}", result.error());
+        return 1;
+    }
+    return 0;
 }
 
 } // namespace
@@ -223,6 +274,9 @@ int main(int argc, char **argv) {
     }
     if (args->command == "parse") {
         return run_parse(*args);
+    }
+    if (args->command == "emit") {
+        return run_emit(*args);
     }
     std::println(stderr, "error: unknown command '{}'", args->command);
     std::print(stderr, "{}", usage);

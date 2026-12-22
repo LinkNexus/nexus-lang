@@ -1,0 +1,1 @@
+duplicate_function.nx:2:1: error: function 'main' is already defined

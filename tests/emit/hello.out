@@ -1,0 +1,18 @@
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdio.h>
+
+static void nxrt_print_i32(int32_t value) {
+    printf("%" PRId32 "\n", value);
+}
+
+static void nx_main(void);
+
+static void nx_main(void) {
+    nxrt_print_i32(42);
+}
+
+int main(void) {
+    nx_main();
+    return 0;
+}

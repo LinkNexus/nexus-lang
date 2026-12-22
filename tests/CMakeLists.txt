@@ -14,6 +14,7 @@ set_tests_properties(driver.version PROPERTIES PASS_REGULAR_EXPRESSION "^nexus [
 #   e2e/*.nx        language programs through `nexus build`
 #   lex/*.nx        token dumps through `nexus lex` (registered below)
 #   parse/*.nx      syntax-tree dumps through `nexus parse` (registered below)
+#   emit/*.nx       generated C through `nexus emit` (registered below)
 file(GLOB_RECURSE CASES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/toolchain/*.c
     ${CMAKE_CURRENT_SOURCE_DIR}/e2e/*.nx
@@ -44,9 +45,10 @@ foreach(case IN LISTS CASES)
     endif()
 endforeach()
 
-# Frontend dumps: lex/*.nx through `nexus lex`, parse/*.nx through
-# `nexus parse`. They only exercise the frontend, so no -O or tcc variants.
-foreach(stage IN ITEMS lex parse)
+# Stage dumps: lex/*.nx through `nexus lex`, parse/*.nx through `nexus parse`,
+# emit/*.nx through `nexus emit`. Nothing is compiled or run, so no -O or tcc
+# variants.
+foreach(stage IN ITEMS lex parse emit)
     file(GLOB STAGE_CASES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${stage}/*.nx)
     foreach(case IN LISTS STAGE_CASES)
         get_filename_component(stem ${case} NAME_WE)

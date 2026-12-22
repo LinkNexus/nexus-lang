@@ -1,0 +1,1 @@
+call_non_name.nx:2:5: error: expected an identifier as the callee in a function call

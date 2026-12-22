@@ -1,0 +1,5 @@
+fn main() {
+    missing();
+    print(1, 2);
+    print(9999999999);
+}

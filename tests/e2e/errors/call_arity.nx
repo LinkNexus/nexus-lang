@@ -1,0 +1,4 @@
+fn main() {
+    helper(1);
+}
+fn helper() {}

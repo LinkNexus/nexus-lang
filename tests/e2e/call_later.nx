@@ -1,0 +1,8 @@
+fn main() {
+    helper();
+    print(2);
+}
+
+fn helper() {
+    print(1);
+}

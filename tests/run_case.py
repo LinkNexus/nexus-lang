@@ -13,12 +13,12 @@ A case is a source file plus one sibling expectation file:
 A .c source is compiled with `nexus cc` instead of `nexus build`; that is how
 the backend toolchain is tested independently of the frontend.
 
-With --dump lex|parse, the source goes through `nexus lex` or `nexus parse`
-and nothing is run: foo.out is the expected dump (compared with the command's
+With --dump lex|parse|emit, the source goes through `nexus lex`, `nexus parse`
+or `nexus emit` and nothing is run: foo.out is the expected dump (compared with the command's
 stdout), and foo.err lists diagnostics that must appear when the stage fails.
 
 Usage: run_case.py --nexus <bin> --work-dir <dir> [--tcc] [--optimize]
-                   [--dump lex|parse] <source>
+                   [--dump lex|parse|emit] <source>
 """
 
 import argparse
@@ -40,8 +40,8 @@ def main() -> int:
     ap.add_argument("--work-dir", required=True, type=Path)
     ap.add_argument("--tcc", action="store_true")
     ap.add_argument("--optimize", action="store_true", help="pass -O to nexus")
-    ap.add_argument("--dump", choices=["lex", "parse"],
-                    help="test the output of `nexus lex` / `nexus parse`")
+    ap.add_argument("--dump", choices=["lex", "parse", "emit"],
+                    help="test the output of `nexus lex` / `parse` / `emit`")
     ap.add_argument("source", type=Path)
     args = ap.parse_args()
 

@@ -1,0 +1,3 @@
+many_errors.nx:2:5: error: function 'missing' is not defined
+many_errors.nx:3:5: error: function 'print' expects 1 argument but got 2
+many_errors.nx:4:11: error: integer literal does not fit in type 'i32'

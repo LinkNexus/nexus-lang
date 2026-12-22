@@ -1,0 +1,1 @@
+print_redefined.nx:1:1: error: function 'print' is reserved and cannot be redefined

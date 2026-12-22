@@ -1,0 +1,2 @@
+print_arity.nx:2:5: error: function 'print' expects 1 argument but got 2
+print_arity.nx:3:5: error: function 'print' expects 1 argument but got 0

@@ -9,6 +9,7 @@ add_executable(nexus
     driver/main.cpp
     driver/c_compiler.cpp
     driver/dump.cpp
+    backend/c_emitter.cpp
     frontend/lexer.cpp
     frontend/parser.cpp
 )
