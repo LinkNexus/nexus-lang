@@ -12,16 +12,57 @@
 #include <variant>
 
 namespace {
-constexpr std::string_view runtimePrelude = R"C(#include <inttypes.h>
+constexpr std::string_view headersPrelude = R"C(#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+)C";
+
+constexpr std::string_view runtimePrelude = R"C(
+_Noreturn static void nxrt_panic(
+    int col,
+    int row,
+    const char *message
+) {
+    fprintf(
+        stderr,
+        "%s:%d:%d: runtime error: %s\n",
+        nxrt_file,
+        row,
+        col,
+        message
+    );
+
+    exit(1);
+}
 
 static void nxrt_print_i32(int32_t value) {
     printf("%" PRId32 "\n", value);
 }
 
-)C";
+static int32_t nxrt_divide_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
+    if (b == 0)
+        nxrt_panic(col, row, "division by zero");
+
+    if (a == INT32_MIN && b == -1)
+        return INT32_MIN;
+
+    return a / b;
 }
+
+static int32_t nxrt_rem_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
+    if (b == 0)
+      nxrt_panic(col, row, "remainder by zero");
+
+    if (a == INT32_MIN && b == -1)
+      return 0;
+
+    return a % b;
+}
+
+)C";
+} // namespace
 
 namespace nexus {
 void CEmitter::make_diagnostic(
@@ -40,8 +81,9 @@ void CEmitter::write_indent(std::size_t indentLevel) {
   }
 }
 
-CEmitter::CEmitter(const Module &module, std::size_t indentSpaces)
+CEmitter::CEmitter(const Module &module, std::string sourceName, std::size_t indentSpaces)
     : module_{module},
+      source_name_{std::move(sourceName)},
       indent_spaces_{indentSpaces} {}
 
 void CEmitter::collect_functions() {
@@ -115,6 +157,11 @@ void CEmitter::validate_expr(const Expr &expr) {
       overloaded{
           [this, &expr](const IntExpr &kind) { validate_integer(expr, kind); },
           [this](const CallExpr &kind) { validate_call(kind); },
+          [this](const UnaryExpr &kind) { validate_expr(*kind.operand); },
+          [this](const BinaryExpr &kind) {
+            validate_expr(*kind.lhs);
+            validate_expr(*kind.rhs);
+          },
           [this, &expr](const IdentExpr &kind) {
             make_diagnostic(
                 expr.location,
@@ -197,8 +244,58 @@ void CEmitter::validate_call(const CallExpr &call) {
   }
 }
 
+void CEmitter::emit_c_string_literal(const std::string_view str) {
+  write("\"");
+
+  for (unsigned char c : str) {
+    switch (c) {
+    case '\r':
+      write("\\r");
+      break;
+
+    case '\n':
+      write("\\n");
+      break;
+
+    case '\t':
+      write("\\t");
+      break;
+
+    case '\\':
+      write("\\\\");
+      break;
+
+    case '"':
+      write("\\\"");
+      break;
+
+    case '?':
+      write("\\?");
+      break;
+
+    default:
+      if (c >= 0x20 && c <= 0x7E) {
+        write("{}", static_cast<char>(c));
+      } else {
+        // Exactly three octal digits: avoids consuming
+        // subsequent characters as part of the escape.
+        write("\\{:03o}", static_cast<unsigned>(c));
+      }
+      break;
+    }
+  }
+
+  write("\"");
+}
+
 void CEmitter::emit_prelude() {
-  output_ += runtimePrelude;
+  write("{}", headersPrelude);
+
+  write("static const char nxrt_file[] = ");
+  emit_c_string_literal(source_name_);
+  output_ += ";\n\n";
+
+  write("{}", runtimePrelude);
 }
 
 std::string_view CEmitter::return_type(const FnDecl &fn) {
@@ -275,12 +372,39 @@ void CEmitter::emit_stmt(const Stmt &stmt, std::size_t indentLevel) {
   );
 }
 
+void CEmitter::emit_unary(const UnaryExpr &expr) {
+  write("(");
+  write("{}", unary_spelling(expr.op));
+  emit_expr(*expr.operand);
+  write(")");
+}
+
+void CEmitter::emit_binary_expr(const BinaryExpr &expr) {
+  write("(");
+
+  if (expr.op == BinaryOp::Divide || expr.op == BinaryOp::Modulo) {
+    write("nxrt_{}_i32(", (expr.op == BinaryOp::Divide) ? "divide" : "rem");
+    emit_expr(*expr.lhs);
+    write(", ");
+    emit_expr(*expr.rhs);
+    write(", {}, {})", expr.op_location.column, expr.op_location.line);
+  } else {
+    emit_expr(*expr.lhs);
+    write("{}", binary_spelling(expr.op));
+    emit_expr(*expr.rhs);
+  }
+
+  write(")");
+}
+
 void CEmitter::emit_expr(const Expr &expr) {
   std::visit(
       overloaded{
           [this, &expr](const IntExpr &) { emit_integer(expr); },
           [this](const CallExpr &kind) { emit_call(kind); },
           [](const IdentExpr &) { std::unreachable(); },
+          [this](const UnaryExpr &kind) { emit_unary(kind); },
+          [this](const BinaryExpr &kind) { emit_binary_expr(kind); },
       },
       expr.kind
   );

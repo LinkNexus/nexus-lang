@@ -26,6 +26,9 @@ private:
   Stmt parse_expr_stmt();
   Expr parse_expr();
   Expr parse_postfix_expr();
+  Expr parse_unary_expr();
+  Expr parse_multiplicative_expr();
+  Expr parse_additive_expr();
   Expr parse_primary_expr();
   std::vector<Expr> parse_args_list();
 

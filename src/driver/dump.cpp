@@ -27,6 +27,11 @@ std::string_view kind_name(TokenKind kind) {
     case Semicolon:  return "Semicolon";
     case Comma:      return "Comma";
     case Colon:      return "Colon";
+    case Plus:       return "Plus";
+    case Minus:      return "Minus";
+    case Multiply:   return "Multiply";
+    case Divide:     return "Divide";
+    case Percent:    return "Percent";
     case Eof:        return "Eof";
     }
     std::unreachable();
@@ -65,6 +70,19 @@ void dump_expr(std::FILE *out, const Expr &expr, int depth, std::string_view lab
                 for (const Expr &arg : e.args) {
                     dump_expr(out, arg, depth + 1, "arg: ");
                 }
+            },
+            [&](const UnaryExpr &e) {
+                std::println(
+                    out, "{}{}UnaryExpr '{}' {}", indent(depth), label, unary_spelling(e.op), position(expr.location)
+                );
+                dump_expr(out, *e.operand, depth + 1, "operand: ");
+            },
+            [&](const BinaryExpr &e) {
+                std::println(
+                    out, "{}{}BinaryExpr '{}' {}", indent(depth), label, binary_spelling(e.op), position(expr.location)
+                );
+                dump_expr(out, *e.lhs, depth + 1, "lhs: ");
+                dump_expr(out, *e.rhs, depth + 1, "rhs: ");
             },
         },
         expr.kind

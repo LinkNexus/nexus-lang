@@ -1,9 +1,50 @@
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+static const char nxrt_file[] = "hello.nx";
+
+
+_Noreturn static void nxrt_panic(
+    int col,
+    int row,
+    const char *message
+) {
+    fprintf(
+        stderr,
+        "%s:%d:%d: runtime error: %s\n",
+        nxrt_file,
+        row,
+        col,
+        message
+    );
+
+    exit(1);
+}
 
 static void nxrt_print_i32(int32_t value) {
     printf("%" PRId32 "\n", value);
+}
+
+static int32_t nxrt_divide_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
+    if (b == 0)
+        nxrt_panic(col, row, "division by zero");
+
+    if (a == INT32_MIN && b == -1)
+        return INT32_MIN;
+
+    return a / b;
+}
+
+static int32_t nxrt_rem_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
+    if (b == 0)
+      nxrt_panic(col, row, "remainder by zero");
+
+    if (a == INT32_MIN && b == -1)
+      return 0;
+
+    return a % b;
 }
 
 static void nx_main(void);

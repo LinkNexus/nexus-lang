@@ -133,8 +133,91 @@ Expr Parser::parse_postfix_expr() {
   return expr;
 }
 
-Expr Parser::parse_expr() {
+Expr Parser::parse_unary_expr() {
+  if (check(TokenKind::Plus) || check(TokenKind::Minus)) {
+    const auto &opToken = advance();
+    const auto op = (opToken.kind == TokenKind::Plus) ? UnaryOp::Plus : UnaryOp::Minus;
+
+    auto oprand = parse_unary_expr();
+    Expr res{};
+    res.id = next_node_id();
+    res.location = opToken.location;
+    res.kind = UnaryExpr{
+        .op = op,
+        .operand = std::make_unique<Expr>(std::move(oprand)),
+    };
+
+    return res;
+  }
+
   return parse_postfix_expr();
+}
+
+Expr Parser::parse_multiplicative_expr() {
+  auto lhs = parse_unary_expr();
+
+  while (check(TokenKind::Multiply) || check(TokenKind::Divide) || check(TokenKind::Percent)) {
+    const auto &opToken = advance();
+    BinaryOp op;
+
+    switch (opToken.kind) {
+    case TokenKind::Multiply:
+      op = BinaryOp::Multiply;
+      break;
+    case TokenKind::Divide:
+      op = BinaryOp::Divide;
+      break;
+    case TokenKind::Percent:
+      op = BinaryOp::Modulo;
+      break;
+    default:
+      std::unreachable();
+      break;
+    }
+
+    auto rhs = parse_unary_expr();
+    Expr res{};
+    res.location = lhs.location;
+    res.id = next_node_id();
+    res.kind = BinaryExpr{
+        .op = op,
+        .op_location = opToken.location,
+        .lhs = std::make_unique<Expr>(std::move(lhs)),
+        .rhs = std::make_unique<Expr>(std::move(rhs)),
+    };
+
+    lhs = std::move(res);
+  }
+
+  return lhs;
+}
+
+Expr Parser::parse_additive_expr() {
+  auto lhs = parse_multiplicative_expr();
+
+  while (check(TokenKind::Plus) || check(TokenKind::Minus)) {
+    const auto &opToken = advance();
+    const auto op = (opToken.kind == TokenKind::Plus) ? BinaryOp::Plus : BinaryOp::Minus;
+
+    auto rhs = parse_multiplicative_expr();
+    Expr res{};
+    res.location = lhs.location;
+    res.id = next_node_id();
+    res.kind = BinaryExpr{
+        .op = op,
+        .op_location = opToken.location,
+        .lhs = std::make_unique<Expr>(std::move(lhs)),
+        .rhs = std::make_unique<Expr>(std::move(rhs)),
+    };
+
+    lhs = std::move(res);
+  }
+
+  return lhs;
+}
+
+Expr Parser::parse_expr() {
+  return parse_additive_expr();
 }
 
 Stmt Parser::parse_expr_stmt() {

@@ -17,6 +17,11 @@ enum class TokenKind {
   Semicolon,
   Comma,
   Colon,
+  Plus,
+  Minus,
+  Multiply,
+  Divide,
+  Percent,
   Eof,
 };
 
@@ -54,6 +59,16 @@ inline std::string_view token_kind_to_string(TokenKind kind) {
     return "','";
   case TokenKind::Colon:
     return "':'";
+  case TokenKind::Plus:
+    return "'+'";
+  case TokenKind::Minus:
+    return "'-'";
+  case TokenKind::Multiply:
+    return "'*'";
+  case TokenKind::Divide:
+    return "'/'";
+  case TokenKind::Percent:
+    return "'%'";
   case TokenKind::Eof:
     return "end of file";
   }

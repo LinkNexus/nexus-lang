@@ -1,0 +1,33 @@
+Module
+  FnDecl 'main' 1:1
+    ExprStmt 2:5
+      CallExpr 2:5
+        callee: IdentExpr 'print' 2:5
+        arg: BinaryExpr '-' 2:11
+          lhs: BinaryExpr '-' 2:11
+            lhs: IntExpr '1' 2:11
+            rhs: IntExpr '2' 2:15
+          rhs: IntExpr '3' 2:19
+    ExprStmt 3:5
+      CallExpr 3:5
+        callee: IdentExpr 'print' 3:5
+        arg: BinaryExpr '+' 3:11
+          lhs: IntExpr '1' 3:11
+          rhs: BinaryExpr '*' 3:15
+            lhs: IntExpr '2' 3:15
+            rhs: IntExpr '3' 3:19
+    ExprStmt 4:5
+      CallExpr 4:5
+        callee: IdentExpr 'print' 4:5
+        arg: BinaryExpr '*' 4:11
+          lhs: UnaryExpr '-' 4:11
+            operand: IntExpr '2' 4:12
+          rhs: IntExpr '3' 4:16
+    ExprStmt 5:5
+      CallExpr 5:5
+        callee: IdentExpr 'print' 5:5
+        arg: BinaryExpr '%' 5:11
+          lhs: UnaryExpr '-' 5:11
+            operand: UnaryExpr '-' 5:13
+              operand: IntExpr '7' 5:14
+          rhs: IntExpr '4' 5:18

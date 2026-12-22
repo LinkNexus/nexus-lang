@@ -156,6 +156,16 @@ std::variant<Token, Diagnostic> Lexer::next_token() {
     return make_single(TokenKind::Comma);
   case ':':
     return make_single(TokenKind::Colon);
+  case '+':
+    return make_single(TokenKind::Plus);
+  case '-':
+    return make_single(TokenKind::Minus);
+  case '*':
+    return make_single(TokenKind::Multiply);
+  case '/':
+    return make_single(TokenKind::Divide);
+  case '%':
+    return make_single(TokenKind::Percent);
   default:
     if (is_digit(*c))
       return read_number();

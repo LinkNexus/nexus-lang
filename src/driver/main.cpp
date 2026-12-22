@@ -195,7 +195,10 @@ std::optional<std::string> compile_to_c(const fs::path &path) {
     if (!module) {
         return std::nullopt;
     }
-    nexus::CEmitter emitter(*module);
+    // The name as the user gave it, like in compile errors. A named local:
+    // the emitter may keep a view of it while emit() runs.
+    const std::string source_name = path.string();
+    nexus::CEmitter emitter(*module, source_name);
     std::expected<std::string, std::vector<nexus::Diagnostic>> c_code = emitter.emit();
     if (!c_code) {
         report_all(path, c_code.error());

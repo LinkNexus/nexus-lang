@@ -9,6 +9,11 @@ A case is a source file plus one sibling expectation file:
                      appear somewhere in the compiler's stderr. Use this for
                      parser and type errors, e.g. a line like
                      "foo.nx:3:9: error: unknown name 'x'".
+  foo.nx + foo.panic build must succeed; the program must exit non-zero and
+                     every non-empty line of foo.panic must appear in its
+                     stderr, e.g. "foo.nx:3:9: runtime error: division by zero".
+                     An optional foo.out is then the stdout expected before
+                     the program stopped.
 
 A .c source is compiled with `nexus cc` instead of `nexus build`; that is how
 the backend toolchain is tested independently of the frontend.
@@ -48,13 +53,21 @@ def main() -> int:
     src: Path = args.source
     out_file = src.with_suffix(".out")
     err_file = src.with_suffix(".err")
-    if out_file.exists() == err_file.exists():
-        return fail(f"{src.name} needs exactly one of {out_file.name} or {err_file.name}")
+    panic_file = src.with_suffix(".panic")
+    if err_file.exists() and (out_file.exists() or panic_file.exists()):
+        return fail(f"{err_file.name} cannot be combined with {out_file.name} or {panic_file.name}")
+    if not (out_file.exists() or err_file.exists() or panic_file.exists()):
+        return fail(f"{src.name} needs {out_file.name}, {err_file.name} or {panic_file.name}")
 
     args.work_dir.mkdir(parents=True, exist_ok=True)
     exe = args.work_dir / (src.stem + ("-tcc" if args.tcc else "") + ("-O" if args.optimize else ""))
+    # Stage dumps run inside the case's folder with the bare file name, so a
+    # dump that contains the source name (the generated C does) is the same
+    # on every machine.
+    cwd = None
     if args.dump:
-        build_cmd = [str(args.nexus), args.dump, str(src)]
+        build_cmd = [str(args.nexus.resolve()), args.dump, src.name]
+        cwd = src.parent
     else:
         command = "cc" if src.suffix == ".c" else "build"
         build_cmd = [str(args.nexus), command, str(src), "-o", str(exe)]
@@ -63,7 +76,7 @@ def main() -> int:
     if args.optimize:
         build_cmd.append("-O")
 
-    build = subprocess.run(build_cmd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+    build = subprocess.run(build_cmd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS, cwd=cwd)
 
     if err_file.exists():
         expected_lines = [line.strip() for line in err_file.read_text().splitlines() if line.strip()]
@@ -93,11 +106,26 @@ def main() -> int:
     except subprocess.TimeoutExpired:
         return fail(f"program ran longer than {TIMEOUT_SECONDS}s")
 
-    expected = out_file.read_text()
-    if run.stdout != expected:
-        print(f"--- expected\n{expected}--- actual\n{run.stdout}---", file=sys.stderr)
-        return fail("stdout differs")
+    if out_file.exists():
+        expected = out_file.read_text()
+        if run.stdout != expected:
+            print(f"--- expected\n{expected}--- actual\n{run.stdout}---", file=sys.stderr)
+            return fail("stdout differs")
+
+    if panic_file.exists():
+        expected_lines = [line.strip() for line in panic_file.read_text().splitlines() if line.strip()]
+        if not expected_lines:
+            return fail(f"{panic_file.name} is empty: it must list at least one expected line")
+        if run.returncode == 0:
+            return fail("expected the program to fail, but it exited with 0")
+        missing = [line for line in expected_lines if line not in run.stderr]
+        if missing:
+            print("program stderr:\n" + run.stderr, file=sys.stderr)
+            return fail("missing from the program's stderr: " + "; ".join(missing))
+        return 0
+
     if run.returncode != 0:
+        print("program stderr:\n" + run.stderr, file=sys.stderr)
         return fail(f"program exited with {run.returncode}")
     return 0
 

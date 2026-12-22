@@ -13,6 +13,38 @@ struct Node {
   std::uint32_t id{};
 };
 
+enum class UnaryOp { Plus, Minus };
+
+inline std::string_view unary_spelling(UnaryOp op) {
+  switch (op) {
+  case UnaryOp::Plus:
+    return "+";
+  case UnaryOp::Minus:
+    return "-";
+  }
+
+  std::unreachable();
+}
+
+enum class BinaryOp { Plus, Minus, Multiply, Divide, Modulo };
+
+inline std::string_view binary_spelling(BinaryOp op) {
+  switch (op) {
+  case BinaryOp::Plus:
+    return "+";
+  case BinaryOp::Minus:
+    return "-";
+  case BinaryOp::Multiply:
+    return "*";
+  case BinaryOp::Divide:
+    return "/";
+  case BinaryOp::Modulo:
+    return "%";
+  }
+
+  std::unreachable();
+}
+
 struct Expr;
 
 // We store the number text as it is for a reason.
@@ -35,8 +67,19 @@ struct IdentExpr {
   std::string name{};
 };
 
+struct UnaryExpr {
+  UnaryOp op{};
+  std::unique_ptr<Expr> operand{};
+};
+
+struct BinaryExpr {
+  BinaryOp op{};
+  Location op_location{};
+  std::unique_ptr<Expr> lhs{}, rhs{};
+};
+
 struct Expr : Node {
-  std::variant<IntExpr, CallExpr, IdentExpr> kind;
+  std::variant<IntExpr, CallExpr, IdentExpr, UnaryExpr, BinaryExpr> kind;
 };
 
 struct ExprStmt {

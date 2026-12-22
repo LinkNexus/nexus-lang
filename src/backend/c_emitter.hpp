@@ -16,6 +16,7 @@ struct FunctionInfo {
 class CEmitter {
 private:
   const Module &module_;
+  std::string source_name_{};
   std::vector<Diagnostic> diagnostics_{};
   std::string output_{};
   std::size_t indent_spaces_{};
@@ -37,6 +38,7 @@ private:
   void validate_integer(const Expr &expr, const IntExpr &kind);
   void validate_call(const CallExpr &call);
 
+  void emit_c_string_literal(const std::string_view str);
   void emit_prelude();
   std::string_view return_type(const FnDecl &fn);
   void emit_parameters(const FnDecl &fn);
@@ -45,6 +47,8 @@ private:
   void emit_functions_impl();
   void emit_function_impl(const FnDecl &fn);
   void emit_stmt(const Stmt &stmt, std::size_t indentLevel);
+  void emit_unary(const UnaryExpr &expr);
+  void emit_binary_expr(const BinaryExpr &expr);
   void emit_expr(const Expr &expr);
   void emit_integer(const Expr &expr);
   void emit_call(const CallExpr &expr);
@@ -56,7 +60,7 @@ private:
   }
 
 public:
-  CEmitter(const Module &module, std::size_t indentSpaces = 4);
+  CEmitter(const Module &module, std::string sourceName, std::size_t indentSpaces = 4);
   std::expected<std::string, std::vector<Diagnostic>> emit();
 };
 } // namespace nexus
