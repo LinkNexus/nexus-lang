@@ -1,0 +1,1 @@
+minus_bool.nx:2:12: error: unary operator '-' cannot be applied to operand of type 'bool'

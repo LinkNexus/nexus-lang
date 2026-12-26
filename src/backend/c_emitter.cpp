@@ -1,11 +1,7 @@
 #include "backend/c_emitter.hpp"
 #include "frontend/ast.hpp"
-#include "frontend/diagnostics.hpp"
 #include "helpers.hpp"
-#include <algorithm>
 #include <cassert>
-#include <charconv>
-#include <cstdint>
 #include <format>
 #include <string>
 #include <string_view>
@@ -16,6 +12,7 @@ constexpr std::string_view headersPrelude = R"C(#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 )C";
 
@@ -39,6 +36,10 @@ _Noreturn static void nxrt_panic(
 
 static void nxrt_print_i32(int32_t value) {
     printf("%" PRId32 "\n", value);
+}
+
+static void nxrt_print_boolean(bool value) {
+    printf("%s\n", value ? "true" : "false");
 }
 
 static int32_t nxrt_divide_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
@@ -65,184 +66,22 @@ static int32_t nxrt_rem_i32(int32_t a, int32_t b, int32_t col, int32_t row) {
 } // namespace
 
 namespace nexus {
-void CEmitter::make_diagnostic(
-    const Location &location, const std::string_view message, DiagnosticLevel level
-) {
-  diagnostics_.push_back({
-      .level = level,
-      .location = location,
-      .message = std::string{message},
-  });
-}
-
 void CEmitter::write_indent(std::size_t indentLevel) {
   for (std::size_t i = 0; i < indentLevel * indent_spaces_; ++i) {
     output_ += " ";
   }
 }
 
-CEmitter::CEmitter(const Module &module, std::string sourceName, std::size_t indentSpaces)
-    : module_{module},
-      source_name_{std::move(sourceName)},
+CEmitter::CEmitter(
+    const Module &module,
+    const SemanticAnalyzer::Info &info,
+    std::string sourceName,
+    std::size_t indentSpaces
+)
+    : module_{&module},
+      semantic_info_{&info},
+      source_name_{sourceName},
       indent_spaces_{indentSpaces} {}
-
-void CEmitter::collect_functions() {
-  for (const auto &fn : module_.functions) {
-    if (fn.name == "print") {
-      make_diagnostic(fn.location, "function 'print' is reserved and cannot be redefined");
-      continue;
-    }
-
-    if (functions_.contains(fn.name)) {
-      make_diagnostic(fn.location, std::format("function '{}' is already defined", fn.name));
-      continue;
-    }
-
-    std::string cName = std::format("nx_{}", fn.name);
-
-    functions_.insert({
-        fn.name,
-        FunctionInfo{.decl = &fn, .c_name = std::move(cName)},
-    });
-  }
-
-  if (!functions_.contains("main")) {
-    make_diagnostic(Location{}, "function 'main' is required but was not found");
-    return;
-  }
-
-  const auto &mainFn = functions_.at("main").decl;
-
-  if (!mainFn->params.empty()) {
-    make_diagnostic(mainFn->location, "function 'main' can not have parameters");
-  }
-}
-
-void CEmitter::validate_module() {
-  for (const auto &fn : module_.functions) {
-    validate_function(fn);
-  }
-}
-
-void CEmitter::validate_function(const FnDecl &fn) {
-  for (const auto &param : fn.params) {
-    if (param.type.name != "i32") {
-      make_diagnostic(
-          param.location,
-          std::format("parameter '{}' has unsupported type '{}'", param.name, param.type.name)
-      );
-    }
-  }
-
-  if (fn.name == "main" && fn.return_type) {
-    make_diagnostic(fn.location, "function 'main' cannot have a return type yet");
-  }
-
-  for (const auto &stmt : fn.body) {
-    validate_stmt(stmt);
-  }
-}
-
-void CEmitter::validate_stmt(const Stmt &stmt) {
-  std::visit(
-      overloaded{
-          [this](const ExprStmt &kind) { validate_expr(kind.expr); },
-      },
-      stmt.kind
-  );
-}
-
-void CEmitter::validate_expr(const Expr &expr) {
-  std::visit(
-      overloaded{
-          [this, &expr](const IntExpr &kind) { validate_integer(expr, kind); },
-          [this](const CallExpr &kind) { validate_call(kind); },
-          [this](const UnaryExpr &kind) { validate_expr(*kind.operand); },
-          [this](const BinaryExpr &kind) {
-            validate_expr(*kind.lhs);
-            validate_expr(*kind.rhs);
-          },
-          [this, &expr](const IdentExpr &kind) {
-            make_diagnostic(
-                expr.location,
-                std::format("function name '{}' cannot be used as an expression", kind.name)
-            );
-          },
-      },
-      expr.kind
-  );
-}
-
-void CEmitter::validate_integer(const Expr &expr, const IntExpr &kind) {
-  std::int32_t value{};
-
-  const auto first = kind.text.data();
-  const auto last = first + kind.text.size();
-
-  const auto [ptr, ec] = std::from_chars(first, last, value);
-
-  if (ec == std::errc::result_out_of_range) {
-    make_diagnostic(expr.location, "integer literal does not fit in type 'i32'");
-    return;
-  }
-
-  assert(ec == std::errc{} && ptr == last);
-
-  integer_values_.insert({expr.id, std::to_string(value)});
-}
-
-void CEmitter::validate_call(const CallExpr &call) {
-  const auto *identifier = std::get_if<IdentExpr>(&call.callee->kind);
-
-  if (!identifier) {
-    make_diagnostic(
-        call.callee->location, "expected an identifier as the callee in a function call"
-    );
-    return;
-  }
-
-  const auto &calleeName = identifier->name;
-
-  if (calleeName == "print") {
-    if (call.args.size() != 1) {
-      make_diagnostic(
-          call.callee->location,
-          std::format("function 'print' expects 1 argument but got {}", call.args.size())
-      );
-    }
-
-    for (const Expr &arg : call.args) {
-      validate_expr(arg);
-    }
-
-    return;
-  }
-
-  const auto it = functions_.find(calleeName);
-
-  if (it == functions_.end()) {
-    make_diagnostic(call.callee->location, std::format("function '{}' is not defined", calleeName));
-    return;
-  }
-
-  const auto &calleeFn = it->second.decl;
-
-  if (call.args.size() != calleeFn->params.size()) {
-    make_diagnostic(
-        call.callee->location,
-        std::format(
-            "function '{}' expects {} arguments but got {}",
-            calleeName,
-            calleeFn->params.size(),
-            call.args.size()
-        )
-    );
-  }
-
-  for (const Expr &arg : call.args) {
-    validate_expr(arg);
-  }
-}
 
 void CEmitter::emit_c_string_literal(const std::string_view str) {
   write("\"");
@@ -298,14 +137,6 @@ void CEmitter::emit_prelude() {
   write("{}", runtimePrelude);
 }
 
-std::string_view CEmitter::return_type(const FnDecl &fn) {
-  if (!fn.return_type) {
-    return "void";
-  }
-
-  return "int32_t";
-}
-
 void CEmitter::emit_parameters(const FnDecl &fn) {
   if (fn.params.empty()) {
     write("void");
@@ -319,19 +150,34 @@ void CEmitter::emit_parameters(const FnDecl &fn) {
 
     // Parameter names are compiler-generated too. There is
     // no local variable references yet.
-    write("int32_t nx_arg_{}", i);
+    auto argType = semantic_info_->node_types_.at(fn.params[i].id);
+    write("{} nx_arg_{}", c_type(argType), i);
+  }
+}
+
+std::string_view CEmitter::c_type(ExprType type) {
+
+  switch (type) {
+  case ExprType::I32:
+    return "int32_t";
+  case ExprType::Bool:
+    return "bool";
+  case ExprType::Void:
+    return "void";
+  default:
+    std::unreachable();
   }
 }
 
 void CEmitter::emit_signature(const FnDecl &fn) {
-  const auto &fnInfo = functions_.at(fn.name);
-  write("static {} {}(", return_type(fn), fnInfo.c_name);
+  auto type = semantic_info_->node_types_.at(fn.id);
+  write("static {} {}(", c_type(type), fn_c_names_.at(&fn));
   emit_parameters(fn);
   write(")");
 }
 
 void CEmitter::emit_prototypes() {
-  for (const auto &fn : module_.functions) {
+  for (const auto &fn : module_->fns) {
     emit_signature(fn);
     write(";\n");
   }
@@ -340,7 +186,7 @@ void CEmitter::emit_prototypes() {
 }
 
 void CEmitter::emit_functions_impl() {
-  for (const auto &fn : module_.functions) {
+  for (const auto &fn : module_->fns) {
     emit_function_impl(fn);
     write("\n");
   }
@@ -374,7 +220,7 @@ void CEmitter::emit_stmt(const Stmt &stmt, std::size_t indentLevel) {
 
 void CEmitter::emit_unary(const UnaryExpr &expr) {
   write("(");
-  write("{}", unary_spelling(expr.op));
+  write("{}", to_string(expr.op));
   emit_expr(*expr.operand);
   write(")");
 }
@@ -390,11 +236,15 @@ void CEmitter::emit_binary_expr(const BinaryExpr &expr) {
     write(", {}, {})", expr.op_location.column, expr.op_location.line);
   } else {
     emit_expr(*expr.lhs);
-    write("{}", binary_spelling(expr.op));
+    write("{}", to_string(expr.op));
     emit_expr(*expr.rhs);
   }
 
   write(")");
+}
+
+void CEmitter::emit_bool(const BoolExpr &expr) {
+  write("{}", expr.value ? "true" : "false");
 }
 
 void CEmitter::emit_expr(const Expr &expr) {
@@ -405,23 +255,27 @@ void CEmitter::emit_expr(const Expr &expr) {
           [](const IdentExpr &) { std::unreachable(); },
           [this](const UnaryExpr &kind) { emit_unary(kind); },
           [this](const BinaryExpr &kind) { emit_binary_expr(kind); },
+          [this](const BoolExpr &kind) { emit_bool(kind); }
       },
       expr.kind
   );
 }
 
 void CEmitter::emit_integer(const Expr &expr) {
-  write("{}", integer_values_.at(expr.id));
+  write("{}", semantic_info_->integer_values.at(expr.id));
 }
 
 void CEmitter::emit_call(const CallExpr &expr) {
   const auto &identifier = std::get<IdentExpr>(expr.callee->kind);
 
   if (identifier.name == "print") {
-    write("nxrt_print_i32");
+    auto cFnName = semantic_info_->node_types_.at(expr.args[0].id) == ExprType::Bool
+                       ? "nxrt_print_boolean"
+                       : "nxrt_print_i32";
+    write("{}", cFnName);
   } else {
-    const auto &fnInfo = functions_.at(identifier.name);
-    write("{}", fnInfo.c_name);
+    const auto &fn = semantic_info_->fns.at(identifier.name);
+    write("{}", fn_c_names_.at(fn));
   }
 
   write("(");
@@ -438,16 +292,18 @@ void CEmitter::emit_call(const CallExpr &expr) {
 }
 
 void CEmitter::emit_main_fn() {
-  const auto &mainFnInfo = functions_.at("main");
+  const auto &mainFn = semantic_info_->fns.at("main");
+  auto mainFnType = semantic_info_->node_types_.at(mainFn->id);
+  const auto &mainFnCName = fn_c_names_.at(mainFn);
 
   output_ += "int main(void) {\n";
 
-  if (mainFnInfo.decl->return_type) {
+  if (mainFn->return_type && mainFnType == ExprType::I32) {
     write_indent(1);
-    write("return {}();\n", mainFnInfo.c_name);
+    write("return {}();\n", mainFnCName);
   } else {
     write_indent(1);
-    write("{}();\n", mainFnInfo.c_name);
+    write("{}();\n", mainFnCName);
     write_indent(1);
     write("return 0;\n");
   }
@@ -455,21 +311,19 @@ void CEmitter::emit_main_fn() {
   output_ += "}\n";
 }
 
-std::expected<std::string, std::vector<Diagnostic>> CEmitter::emit() {
-  collect_functions();
-  validate_module();
-
-  auto errDiagnosticsCount =
-      std::count_if(diagnostics_.begin(), diagnostics_.end(), [](const Diagnostic &d) {
-        return d.level == DiagnosticLevel::Error;
-      });
-
-  if (errDiagnosticsCount > 0) {
-    return std::unexpected(std::move(diagnostics_));
+void CEmitter::collect_functions() {
+  for (const auto &fn : module_->fns) {
+    const auto cName = std::format("nx_{}", fn.name);
+    fn_c_names_.insert({&fn, cName});
   }
+}
 
+std::string CEmitter::emit() {
   emit_prelude();
+
+  collect_functions();
   emit_prototypes();
+
   emit_functions_impl();
   emit_main_fn();
 

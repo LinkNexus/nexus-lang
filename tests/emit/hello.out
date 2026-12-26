@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 static const char nxrt_file[] = "hello.nx";
 
@@ -25,6 +26,10 @@ _Noreturn static void nxrt_panic(
 
 static void nxrt_print_i32(int32_t value) {
     printf("%" PRId32 "\n", value);
+}
+
+static void nxrt_print_boolean(bool value) {
+    printf("%s\n", value ? "true" : "false");
 }
 
 static int32_t nxrt_divide_i32(int32_t a, int32_t b, int32_t col, int32_t row) {

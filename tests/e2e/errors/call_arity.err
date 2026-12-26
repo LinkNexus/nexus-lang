@@ -1,1 +1,1 @@
-call_arity.nx:2:5: error: function 'helper' expects 0 arguments but got 1
+call_arity.nx:2:12: error: unexpected argument 1 of type 'i32' for function 'helper'

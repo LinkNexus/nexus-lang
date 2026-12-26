@@ -1,6 +1,8 @@
 #pragma once
 
 #include "frontend/token.hpp"
+#include <algorithm>
+#include <cassert>
 #include <memory>
 #include <optional>
 #include <string>
@@ -8,19 +10,23 @@
 #include <vector>
 
 namespace nexus {
+using NodeId = std::uint32_t;
+
 struct Node {
   Location location{};
-  std::uint32_t id{};
+  NodeId id{};
 };
 
-enum class UnaryOp { Plus, Minus };
+enum class UnaryOp { Plus, Minus, Not };
 
-inline std::string_view unary_spelling(UnaryOp op) {
+inline std::string_view to_string(UnaryOp op) {
   switch (op) {
   case UnaryOp::Plus:
     return "+";
   case UnaryOp::Minus:
     return "-";
+  case UnaryOp::Not:
+    return "!";
   }
 
   std::unreachable();
@@ -28,7 +34,7 @@ inline std::string_view unary_spelling(UnaryOp op) {
 
 enum class BinaryOp { Plus, Minus, Multiply, Divide, Modulo };
 
-inline std::string_view binary_spelling(BinaryOp op) {
+inline std::string_view to_string(BinaryOp op) {
   switch (op) {
   case BinaryOp::Plus:
     return "+";
@@ -52,6 +58,10 @@ struct Expr;
 // if no type is specified, we will report an error later on in the semantic analysis phase.
 struct IntExpr {
   std::string text{};
+};
+
+struct BoolExpr {
+  bool value{};
 };
 
 struct CallExpr {
@@ -79,7 +89,7 @@ struct BinaryExpr {
 };
 
 struct Expr : Node {
-  std::variant<IntExpr, CallExpr, IdentExpr, UnaryExpr, BinaryExpr> kind;
+  std::variant<IntExpr, CallExpr, IdentExpr, UnaryExpr, BinaryExpr, BoolExpr> kind;
 };
 
 struct ExprStmt {
@@ -103,6 +113,6 @@ struct FnDecl : Node {
 };
 
 struct Module {
-  std::vector<FnDecl> functions{};
+  std::vector<FnDecl> fns{};
 };
 } // namespace nexus

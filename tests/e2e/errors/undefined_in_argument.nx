@@ -1,0 +1,4 @@
+fn g() {}
+fn main() {
+    g(missing());
+}

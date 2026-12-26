@@ -1,0 +1,1 @@
+bool_arithmetic.nx:2:17: error: binary operator '+' cannot be applied to operands of type 'bool' and 'i32'

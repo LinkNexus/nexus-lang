@@ -1,4 +1,5 @@
 #include "frontend/parser.hpp"
+#include "frontend/ast.hpp"
 #include <format>
 
 namespace {
@@ -13,6 +14,26 @@ public:
 
   [[nodiscard]] const nexus::Diagnostic &diagnostic() const { return diagnostic_; }
 };
+
+nexus::UnaryOp from_token_kind(nexus::TokenKind kind) {
+  using enum nexus::TokenKind;
+
+  assert(
+      (kind == Plus || kind == Minus || kind == Exclamation) &&
+      "invalid token kind for unary operator"
+  );
+
+  switch (kind) {
+  case Plus:
+    return nexus::UnaryOp::Plus;
+  case Minus:
+    return nexus::UnaryOp::Minus;
+  case Exclamation:
+    return nexus::UnaryOp::Not;
+  default:
+    std::unreachable();
+  }
+}
 } // namespace
 
 namespace nexus {
@@ -62,6 +83,17 @@ Expr Parser::parse_primary_expr() {
     expr.id = next_node_id();
     expr.location = token.location;
     expr.kind = IntExpr{std::string{token.text}};
+
+    return expr;
+  }
+
+  if (check(TokenKind::True) || check(TokenKind::False)) {
+    const auto &token = advance();
+
+    Expr expr{};
+    expr.id = next_node_id();
+    expr.location = token.location;
+    expr.kind = BoolExpr{token.kind == TokenKind::True ? true : false};
 
     return expr;
   }
@@ -134,9 +166,9 @@ Expr Parser::parse_postfix_expr() {
 }
 
 Expr Parser::parse_unary_expr() {
-  if (check(TokenKind::Plus) || check(TokenKind::Minus)) {
+  if (check(TokenKind::Plus) || check(TokenKind::Minus) || check(TokenKind::Exclamation)) {
     const auto &opToken = advance();
-    const auto op = (opToken.kind == TokenKind::Plus) ? UnaryOp::Plus : UnaryOp::Minus;
+    UnaryOp op = from_token_kind(opToken.kind);
 
     auto oprand = parse_unary_expr();
     Expr res{};
@@ -284,7 +316,7 @@ std::expected<Module, Diagnostic> Parser::parse() {
 
   while (!check(TokenKind::Eof)) {
     try {
-      module.functions.push_back(parse_fn_decl());
+      module.fns.push_back(parse_fn_decl());
     } catch (const ParseError &error) {
       return std::unexpected(error.diagnostic());
     }

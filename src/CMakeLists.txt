@@ -12,6 +12,7 @@ add_executable(nexus
     backend/c_emitter.cpp
     frontend/lexer.cpp
     frontend/parser.cpp
+    frontend/checker.cpp
 )
 target_include_directories(nexus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(nexus PRIVATE NEXUS_VERSION="${PROJECT_VERSION}")

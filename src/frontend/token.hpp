@@ -22,6 +22,9 @@ enum class TokenKind {
   Multiply,
   Divide,
   Percent,
+  True,
+  False,
+  Exclamation,
   Eof,
 };
 
@@ -69,6 +72,12 @@ inline std::string_view token_kind_to_string(TokenKind kind) {
     return "'/'";
   case TokenKind::Percent:
     return "'%'";
+  case TokenKind::True:
+    return "'true'";
+  case TokenKind::False:
+    return "'false'";
+  case TokenKind::Exclamation:
+    return "'!'";
   case TokenKind::Eof:
     return "end of file";
   }

@@ -1,0 +1,1 @@
+void_operand.nx:3:13: error: binary operator '+' cannot be applied to operands of type 'i32' and 'void'

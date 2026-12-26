@@ -1,4 +1,5 @@
 #include "frontend/lexer.hpp"
+#include "frontend/token.hpp"
 #include "helpers.hpp"
 #include <format>
 #include <variant>
@@ -115,17 +116,19 @@ Token Lexer::read_identifier_or_keyword() {
 
   const auto text = source_.substr(start.offset, current_location_.offset - start.offset);
 
+  TokenKind kind = TokenKind::Identifier;
+
   if (text == "fn")
-    return Token{
-        .text = text,
-        .location = start,
-        .kind = TokenKind::Fn,
-    };
+    kind = TokenKind::Fn;
+  else if (text == "true")
+    kind = TokenKind::True;
+  else if (text == "false")
+    kind = TokenKind::False;
 
   return Token{
       .text = text,
       .location = start,
-      .kind = TokenKind::Identifier,
+      .kind = kind,
   };
 }
 
@@ -166,6 +169,8 @@ std::variant<Token, Diagnostic> Lexer::next_token() {
     return make_single(TokenKind::Divide);
   case '%':
     return make_single(TokenKind::Percent);
+  case '!':
+    return make_single(TokenKind::Exclamation);
   default:
     if (is_digit(*c))
       return read_number();

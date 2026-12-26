@@ -21,7 +21,7 @@ The smallest possible end-to-end path.
 - AST, C emitter producing a `.c` file, driver invoking clang.
 - Source locations on tokens and nodes from the start.
 
-**Done when:** `nexus build hello.nx && ./hello` prints `42`.
+**Done when:** `nexus build hello.nx && ./hello` prints `42`. Done.
 
 ## Phase 2: Expressions and control flow
 
@@ -29,10 +29,14 @@ The smallest possible end-to-end path.
 - `if`/`else`, `while`.
 - Functions with parameters and return values; calls.
 - Emit `#line` directives.
+- A minimal semantic checker (`src/frontend/checker`), between the parser and the emitter: it checks names, calls and the types `i32`/`bool`, and records each expression's type in a side table keyed by `NodeId`. Phase 2 needs it because `bool`, bindings and parameters already depend on types. The emitter only sees programs the checker accepted and reports no errors itself.
+- Source spans (a range, not a single point) on tokens and AST nodes, and diagnostics that show the source line with the span underlined. Its own step, right after the checker, while the AST is still small.
 
 **Done when:** recursive Fibonacci and a prime-counting loop run and print correct results.
 
 ## Phase 3: Type checking
+
+Extends the Phase 2 checker; it does not start from scratch.
 
 - Name resolution with scopes; helpful errors for unknown names.
 - Explicit annotations (`let x: i32 = 1`) plus local inference (`let x = 1`).
